@@ -52,3 +52,19 @@ export type ImageModelPricing = {
   sourceUrl: string;
   lastUpdated: string;
 };
+
+export type PricingSnapshot = {
+  date: string;
+  label: string;
+  notes: string;
+  mode: "live" | "fallback";
+  sourceLabel: string;
+  sourceUrl: string;
+  fetchedAt?: string;
+};
+
+export type PricingDataset = {
+  snapshot: PricingSnapshot;
+  textModels: TextModelPricing[];
+  imageModels: ImageModelPricing[];
+};

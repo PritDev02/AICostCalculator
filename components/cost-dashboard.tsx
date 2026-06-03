@@ -19,10 +19,11 @@ import {
 } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { useMemo, useState } from "react";
-import { imageModels, snapshot, textModels } from "@/lib/data";
 import type {
   BenchmarkCategory,
+  ImageModelPricing,
   ModelModality,
+  PricingDataset,
   TextModelPricing
 } from "@/lib/types";
 import {
@@ -68,7 +69,7 @@ const views: Array<{
   {
     id: "overview",
     label: "Overview",
-    description: "Decision summary",
+    description: "Live decision summary",
     icon: LayoutDashboard
   },
   {
@@ -86,19 +87,19 @@ const views: Array<{
   {
     id: "images",
     label: "Image Pricing",
-    description: "Generation costs",
+    description: "Live generation costs",
     icon: ImageIcon
   },
   {
     id: "benchmarks",
-    label: "Benchmarks",
-    description: "Score signals",
+    label: "Signals",
+    description: "Computed score signals",
     icon: BarChart3
   },
   {
     id: "sources",
     label: "Sources",
-    description: "Snapshot ledger",
+    description: "Live source ledger",
     icon: Link2
   }
 ];
@@ -110,7 +111,7 @@ const benchmarkCategories: Array<{
   { key: "overall", label: "Overall" },
   { key: "reasoning", label: "Reasoning" },
   { key: "coding", label: "Coding" },
-  { key: "math", label: "Math" },
+  { key: "math", label: "Context" },
   { key: "speed", label: "Speed" },
   { key: "value", label: "Value" }
 ];
@@ -193,7 +194,23 @@ function sortModels(
   });
 }
 
-export function CostDashboard() {
+function getDefaultSelectedIds(models: TextModelPricing[]) {
+  const preferredProviders = ["OpenAI", "Anthropic", "Google", "Mistral"];
+  const preferred = preferredProviders
+    .map((preferredProvider) =>
+      models.find((model) => model.provider === preferredProvider)
+    )
+    .filter(Boolean) as TextModelPricing[];
+  const selected = [...preferred, ...models].filter(
+    (model, index, allModels) =>
+      allModels.findIndex((candidate) => candidate.id === model.id) === index
+  );
+
+  return selected.slice(0, MAX_SELECTED).map((model) => model.id);
+}
+
+export function CostDashboard({ dataset }: { dataset: PricingDataset }) {
+  const { imageModels, snapshot, textModels } = dataset;
   const [activeView, setActiveView] = useState<ViewId>("overview");
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState("all");
@@ -204,23 +221,21 @@ export function CostDashboard() {
     key: "score",
     direction: "desc"
   });
-  const [selectedIds, setSelectedIds] = useState<string[]>([
-    "gpt-5-4",
-    "claude-sonnet-4-6",
-    "gemini-2-5-flash"
-  ]);
+  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
+    getDefaultSelectedIds(textModels)
+  );
   const [inputTokens, setInputTokens] = useState(12_000_000);
   const [outputTokens, setOutputTokens] = useState(3_000_000);
 
   const providers = useMemo(
     () => Array.from(new Set(textModels.map((model) => model.provider))).sort(),
-    []
+    [textModels]
   );
 
   const modalities = useMemo(
     () =>
       Array.from(new Set(textModels.flatMap((model) => model.modalities))).sort(),
-    []
+    [textModels]
   );
 
   const filteredModels = useMemo(() => {
@@ -241,14 +256,24 @@ export function CostDashboard() {
     });
 
     return sortModels(filtered, sort, category, inputTokens, outputTokens);
-  }, [category, inputTokens, modality, outputTokens, priceRange, provider, query, sort]);
+  }, [
+    category,
+    inputTokens,
+    modality,
+    outputTokens,
+    priceRange,
+    provider,
+    query,
+    sort,
+    textModels
+  ]);
 
   const selectedModels = useMemo(
     () =>
       selectedIds
         .map((id) => textModels.find((model) => model.id === id))
         .filter(Boolean) as TextModelPricing[],
-    [selectedIds]
+    [selectedIds, textModels]
   );
 
   const summary = useMemo(() => {
@@ -269,7 +294,7 @@ export function CostDashboard() {
     )[0];
 
     return { cheapest, strongest, bestValue, fastest, bestMonthly };
-  }, [category, inputTokens, outputTokens]);
+  }, [category, inputTokens, outputTokens, textModels]);
 
   const activeViewMeta = views.find((view) => view.id === activeView) ?? views[0];
 
@@ -332,6 +357,7 @@ export function CostDashboard() {
     setQuery,
     sort,
     summary,
+    textModels,
     toggleSelected,
     toggleSort,
     modalities
@@ -347,7 +373,9 @@ export function CostDashboard() {
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold">AI Cost</p>
-              <p className="text-xs text-[#6b7280]">Local comparator</p>
+              <p className="text-xs text-[#6b7280]">
+                {snapshot.mode === "live" ? "Live comparator" : "Fallback comparator"}
+              </p>
             </div>
           </div>
 
@@ -363,10 +391,12 @@ export function CostDashboard() {
           </nav>
 
           <div className="mt-8 rounded-[10px] border border-[#e4e7ef] bg-[#f9fafc] p-3">
-            <Badge tone="blue">Snapshot</Badge>
+            <Badge tone={snapshot.mode === "live" ? "green" : "amber"}>
+              {snapshot.mode === "live" ? "Live feed" : "Fallback"}
+            </Badge>
             <p className="mt-2 text-sm font-semibold">{snapshot.date}</p>
             <p className="mt-1 text-xs leading-5 text-[#6b7280]">
-              Curated V1 data. No live provider fetches.
+              {textModels.length} text models and {imageModels.length} image models.
             </p>
           </div>
         </aside>
@@ -378,9 +408,13 @@ export function CostDashboard() {
                 <p className="text-xs font-medium uppercase text-[#6b7280]">
                   AI Cost
                 </p>
-                <h1 className="text-xl font-semibold">Local comparator</h1>
+                <h1 className="text-xl font-semibold">
+                  {snapshot.mode === "live" ? "Live comparator" : "Fallback comparator"}
+                </h1>
               </div>
-              <Badge tone="blue">{snapshot.date}</Badge>
+              <Badge tone={snapshot.mode === "live" ? "green" : "amber"}>
+                {snapshot.date}
+              </Badge>
             </div>
             <div className="mb-4 max-w-full overflow-x-auto rounded-[10px] border border-[#e4e7ef] bg-white p-1">
               <div className="flex min-w-max gap-1">
@@ -409,16 +443,19 @@ export function CostDashboard() {
           <header className="mb-4 flex flex-col gap-3 border-b border-[#e4e7ef] pb-4 xl:flex-row xl:items-end xl:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="blue">Local snapshot</Badge>
-                <Badge tone="green">{snapshot.date}</Badge>
-                <Badge tone="neutral">No live pricing fetches</Badge>
+                <Badge tone={snapshot.mode === "live" ? "green" : "amber"}>
+                  {snapshot.mode === "live" ? "Live pricing" : "Fallback data"}
+                </Badge>
+                <Badge tone="blue">{snapshot.sourceLabel}</Badge>
+                <Badge tone="neutral">{textModels.length} models</Badge>
               </div>
               <h1 className="mt-3 text-2xl font-semibold tracking-normal sm:text-3xl">
                 {activeViewMeta.label}
               </h1>
               <p className="mt-1 max-w-3xl text-sm leading-6 text-[#5b6472]">
-                {activeViewMeta.description}. Pricing and benchmark values are
-                curated, date-stamped, and intended for comparison planning.
+                {activeViewMeta.description}. Pricing is loaded from structured
+                model metadata; score signals are computed for planning
+                comparisons.
               </p>
             </div>
 
@@ -431,9 +468,9 @@ export function CostDashboard() {
           {activeView === "overview" && <OverviewView {...sharedProps} />}
           {activeView === "models" && <ModelsView {...sharedProps} />}
           {activeView === "compare" && <CompareView {...sharedProps} />}
-          {activeView === "images" && <ImagesView />}
+          {activeView === "images" && <ImagesView imageModels={imageModels} />}
           {activeView === "benchmarks" && <BenchmarksView {...sharedProps} />}
-          {activeView === "sources" && <SourcesView />}
+          {activeView === "sources" && <SourcesView textModels={textModels} />}
         </section>
       </div>
     </main>
@@ -471,6 +508,7 @@ type SharedViewProps = {
     fastest: TextModelPricing;
     bestMonthly: TextModelPricing;
   };
+  textModels: TextModelPricing[];
   toggleSelected: (id: string) => void;
   toggleSort: (key: SortKey) => void;
 };
@@ -483,7 +521,8 @@ function OverviewView({
   setActiveView,
   setInputTokens,
   setOutputTokens,
-  summary
+  summary,
+  textModels
 }: SharedViewProps) {
   const totalSelectedEstimate = selectedModels.reduce(
     (total, model) => total + monthlyEstimate(model, inputTokens, outputTokens),
@@ -545,7 +584,7 @@ function OverviewView({
               </h2>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-[#5b6472]">
                 Overview keeps only the decision layer visible. Use the dedicated
-                views for full pricing tables, image models, benchmarks, and source
+                views for full pricing tables, image models, signals, and source
                 metadata.
               </p>
             </div>
@@ -684,19 +723,24 @@ function CompareView({
   );
 }
 
-function ImagesView() {
+function ImagesView({ imageModels }: { imageModels: ImageModelPricing[] }) {
   return (
     <Panel className="p-4 sm:p-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold">Image generation pricing</h2>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-[#5b6472]">
-            Image models get their own view so token pricing and per-image pricing
-            do not compete with text model rows.
+            Image-capable models are discovered from live output modality metadata
+            and kept separate from text model rows.
           </p>
         </div>
         <ImageIcon className="h-5 w-5 text-[#2563eb]" aria-hidden="true" />
       </div>
+      {imageModels.length === 0 ? (
+        <div className="mt-5 rounded-[10px] border border-dashed border-[#cbd5e1] bg-[#fbfcff] p-6 text-sm text-[#64748b]">
+          No image generation models were returned by the live pricing feed.
+        </div>
+      ) : null}
       <div className="mt-5 grid gap-3 lg:grid-cols-3">
         {imageModels.map((model) => (
           <article
@@ -739,16 +783,16 @@ function ImagesView() {
   );
 }
 
-function BenchmarksView({ category, setCategory }: SharedViewProps) {
+function BenchmarksView({ category, setCategory, textModels }: SharedViewProps) {
   return (
     <div className="space-y-4">
       <Panel className="p-4 sm:p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold">Benchmark signals</h2>
+            <h2 className="text-lg font-semibold">Live comparison signals</h2>
             <p className="mt-1 text-sm leading-6 text-[#5b6472]">
-              Scores are normalized directional indicators from public snapshot
-              sources.
+              Scores are normalized from live price, context, modality, and model
+              description metadata.
             </p>
           </div>
           <CategoryTabs category={category} setCategory={setCategory} />
@@ -792,13 +836,13 @@ function BenchmarksView({ category, setCategory }: SharedViewProps) {
   );
 }
 
-function SourcesView() {
+function SourcesView({ textModels }: { textModels: TextModelPricing[] }) {
   return (
     <Panel className="overflow-hidden">
       <div className="border-b border-[#e4e7ef] p-4 sm:p-5">
-        <h2 className="text-lg font-semibold">Snapshot source ledger</h2>
+        <h2 className="text-lg font-semibold">Source ledger</h2>
         <p className="mt-1 text-sm leading-6 text-[#5b6472]">
-          Every pricing row keeps a source URL and date stamp visible.
+          Every pricing row keeps the live source URL and refresh date visible.
         </p>
       </div>
       <div className="overflow-x-auto">
@@ -808,7 +852,7 @@ function SourcesView() {
               <th className="px-4 py-3 text-left font-medium">Provider</th>
               <th className="px-4 py-3 text-left font-medium">Model</th>
               <th className="px-4 py-3 text-left font-medium">Pricing source</th>
-              <th className="px-4 py-3 text-left font-medium">Benchmark source</th>
+              <th className="px-4 py-3 text-left font-medium">Signal basis</th>
               <th className="px-4 py-3 text-left font-medium">Updated</th>
             </tr>
           </thead>
@@ -913,6 +957,7 @@ function ModelsTable({
   outputTokens,
   selectedIds,
   sort,
+  textModels,
   toggleSelected,
   toggleSort
 }: SharedViewProps) {
@@ -934,7 +979,7 @@ function ModelsTable({
             {filteredModels.length} of {textModels.length} models shown.
           </p>
         </div>
-        <Badge tone="amber">Source metadata included</Badge>
+        <Badge tone="green">Live metadata included</Badge>
       </div>
 
       <div className="overflow-x-auto">

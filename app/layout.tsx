@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "AI Cost Calculator",
-  description: "Local-first AI pricing and benchmark comparison dashboard."
+  description: "Live AI pricing and model comparison dashboard."
 };
 
 export const viewport: Viewport = {

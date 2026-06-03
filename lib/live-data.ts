@@ -84,6 +84,7 @@ type ModelsDevModelWithProvider = {
 
 type TextModelDraft = Omit<TextModelPricing, "benchmark"> & {
   blendedCost: number;
+  capabilityScore: number;
   codingHint: number;
   contextScore: number;
   recencyScore: number;
@@ -194,20 +195,12 @@ function toTextModelDraft({
   }
 
   const contextTokens = model.limit?.context ?? model.limit?.input ?? 0;
-  const haystack = `${model.id} ${model.name} ${model.family ?? ""}`.toLowerCase();
   const lastUpdated = model.last_updated ?? model.release_date ?? toDateStamp(new Date());
   const releaseDate = model.release_date ?? lastUpdated;
-  const reasoningHint = model.reasoning || /\b(reasoning|thinking)\b/.test(haystack) ? 90 : 48;
-  const codingHint =
-    /\b(code|coder|coding|devstral|software|agent)\b/.test(haystack) ||
-    model.tool_call
-      ? 84
-      : 48;
-  const speedHint =
-    /\b(flash|fast|turbo|mini|lite|small|haiku|instant)\b/.test(haystack) ||
-    outputCost <= 1
-      ? 86
-      : 58;
+  const capabilityScore = getCapabilityScore(provider, model);
+  const reasoningHint = getReasoningScore(model, capabilityScore);
+  const codingHint = getCodingScore(model, capabilityScore);
+  const speedHint = getSpeedScore(model, outputCost);
 
   return {
     id: `${provider.id}/${model.id}`,
@@ -224,6 +217,7 @@ function toTextModelDraft({
     sourceUrl: provider.doc ?? MODELS_DEV_SOURCE_URL,
     lastUpdated,
     blendedCost: (inputCost + outputCost) / 2,
+    capabilityScore,
     codingHint,
     contextScore: contextTokens,
     recencyScore: getRecencyScore(model),
@@ -347,21 +341,18 @@ function buildLiveSignals(
     .filter((value) => value > 0);
   const contextScores = models.map((item) => item.contextScore).filter(Boolean);
 
-  const value = 100 - normalizeLog(model.blendedCost, positiveCosts) * 74;
+  const affordability = 100 - normalizeLog(model.blendedCost, positiveCosts) * 74;
+  const value = model.capabilityScore * 0.62 + affordability * 0.38;
   const context = 35 + normalizeLog(model.contextScore || 1, contextScores) * 65;
   const reasoning = model.reasoningHint;
   const coding = model.codingHint;
-  const speed = Math.max(
-    model.speedHint,
-    model.blendedCost <= 1 ? 82 : model.blendedCost <= 5 ? 68 : 52
-  );
+  const speed = model.speedHint;
   const overall =
-    value * 0.28 +
-    context * 0.2 +
-    reasoning * 0.2 +
-    coding * 0.14 +
-    speed * 0.08 +
-    model.recencyScore * 0.1;
+    model.capabilityScore * 0.64 +
+    reasoning * 0.16 +
+    coding * 0.08 +
+    context * 0.08 +
+    model.recencyScore * 0.04;
 
   return {
     overall: clampScore(overall),
@@ -370,9 +361,156 @@ function buildLiveSignals(
     math: clampScore(context),
     speed: clampScore(speed),
     value: clampScore(value),
-    source: "Computed from Models.dev pricing, limits, release date, and capability metadata",
+    source: "Capability estimate computed from Models.dev family, tier, limits, release date, and capability metadata",
     sourceUrl: MODELS_DEV_REPO_URL
   };
+}
+
+function getCapabilityScore(provider: ModelsDevProvider, model: ModelsDevModel) {
+  const haystack = `${provider.id} ${model.id} ${model.name} ${model.family ?? ""}`.toLowerCase();
+  const multimodal = (model.modalities?.input ?? []).some(
+    (modality) => modality !== "text"
+  );
+  let score = 64;
+
+  if (provider.id === "openai") {
+    score = matchTier(haystack, [
+      [/gpt-5.*pro/, 98],
+      [/gpt-5(?!.*(?:mini|nano|chat))/, 94],
+      [/\bo[0-9]|reasoning/, 91],
+      [/nano/, 72],
+      [/gpt-5-mini|mini/, 82],
+      [/gpt-4\.1|gpt-4o/, 86]
+    ]);
+  } else if (provider.id === "anthropic") {
+    score = matchTier(haystack, [
+      [/opus/, 96],
+      [/sonnet/, 92],
+      [/haiku/, 78]
+    ]);
+  } else if (provider.id === "google") {
+    score = matchTier(haystack, [
+      [/gemini[- ]?3.*(?:flash[- ]?lite|lite)/, 78],
+      [/gemini[- ]?3.*flash/, 86],
+      [/gemini[- ]?3.*pro|gemini[- ]?3.*ultra/, 95],
+      [/gemini[- ]?3/, 90],
+      [/2\.5.*(?:flash[- ]?lite|lite)/, 76],
+      [/2\.5.*flash/, 84],
+      [/2\.5.*pro|gemini 2\.5 pro/, 91],
+      [/gemini.*pro/, 88],
+      [/flash-lite|lite/, 76],
+      [/flash|nano banana/, 82],
+      [/gemma.*31b|gemma.*27b/, 72],
+      [/gemma/, 64]
+    ]);
+  } else if (provider.id === "xai") {
+    score = matchTier(haystack, [
+      [/grok-4\.3|grok 4\.3/, 93],
+      [/grok-4|grok 4/, 91],
+      [/grok-build/, 82],
+      [/grok.*mini|fast/, 78]
+    ]);
+  } else if (provider.id === "deepseek") {
+    score = matchTier(haystack, [
+      [/v4-pro|v4 pro/, 90],
+      [/reasoner/, 86],
+      [/v4-flash|v4 flash/, 82],
+      [/chat/, 79]
+    ]);
+  } else if (provider.id === "mistral") {
+    score = matchTier(haystack, [
+      [/large/, 87],
+      [/medium|magistral/, 81],
+      [/devstral.*medium|devstral 2/, 80],
+      [/small|ministral/, 72],
+      [/embed|moderation|ocr/, 52]
+    ]);
+  } else if (provider.id === "alibaba") {
+    score = matchTier(haystack, [
+      [/qwen3-max|max/, 88],
+      [/qwen3.*235b|235b/, 84],
+      [/coder.*480b|480b/, 83],
+      [/qwen3-next|next.*80b/, 80],
+      [/plus/, 78],
+      [/coder/, 76],
+      [/flash|turbo/, 68],
+      [/mt|asr|translate|ocr/, 54]
+    ]);
+  } else if (provider.id === "moonshotai") {
+    score = matchTier(haystack, [
+      [/kimi.*k2\.6|k2\.6/, 90],
+      [/kimi.*k2\.5|k2\.5/, 87],
+      [/kimi.*thinking/, 84],
+      [/kimi/, 78]
+    ]);
+  } else if (provider.id === "cohere") {
+    score = matchTier(haystack, [
+      [/command.*a|command a/, 84],
+      [/command.*r7b/, 70],
+      [/command.*r/, 76],
+      [/embed|rerank/, 50]
+    ]);
+  } else if (provider.id === "perplexity") {
+    score = matchTier(haystack, [
+      [/sonar.*reasoning.*pro/, 83],
+      [/sonar.*pro/, 80],
+      [/sonar.*reasoning/, 78],
+      [/sonar/, 72]
+    ]);
+  }
+
+  if (model.reasoning) score += 2.5;
+  if (model.tool_call) score += 1.5;
+  if (model.structured_output) score += 0.75;
+  if (multimodal) score += 1.5;
+  if (model.open_weights) score -= 2;
+
+  return clampScore(score);
+}
+
+function getReasoningScore(model: ModelsDevModel, capabilityScore: number) {
+  const haystack = `${model.id} ${model.name} ${model.family ?? ""}`.toLowerCase();
+
+  if (model.reasoning || /\b(reasoning|thinking)\b/.test(haystack)) {
+    return clampScore(Math.max(82, capabilityScore + 3));
+  }
+
+  return clampScore(Math.max(42, capabilityScore - 24));
+}
+
+function getCodingScore(model: ModelsDevModel, capabilityScore: number) {
+  const haystack = `${model.id} ${model.name} ${model.family ?? ""}`.toLowerCase();
+
+  if (/\b(code|coder|coding|devstral|agent)\b/.test(haystack)) {
+    return clampScore(Math.max(82, capabilityScore + 4));
+  }
+
+  if (model.tool_call) {
+    return clampScore(Math.max(58, capabilityScore - 8));
+  }
+
+  return clampScore(Math.max(38, capabilityScore - 22));
+}
+
+function getSpeedScore(model: ModelsDevModel, outputCost: number) {
+  const haystack = `${model.id} ${model.name} ${model.family ?? ""}`.toLowerCase();
+  let score = 58;
+
+  if (/\b(flash|fast|turbo|mini|lite|small|haiku|instant)\b/.test(haystack)) {
+    score += 22;
+  }
+
+  if (outputCost <= 1) score += 10;
+  else if (outputCost <= 3) score += 4;
+  else if (outputCost >= 20) score -= 12;
+
+  if (model.reasoning) score -= 4;
+
+  return clampScore(score);
+}
+
+function matchTier(haystack: string, tiers: Array<[RegExp, number]>) {
+  return tiers.find(([pattern]) => pattern.test(haystack))?.[1] ?? 64;
 }
 
 function buildModalities(
@@ -501,7 +639,15 @@ function getImageModelNotes(
 }
 
 function hasTextOutput(model: ModelsDevModel) {
-  return (model.modalities?.output ?? []).includes("text");
+  const inputModalities = model.modalities?.input ?? [];
+  const outputModalities = model.modalities?.output ?? [];
+  const nonTextOutputs = outputModalities.filter((modality) => modality !== "text");
+
+  return (
+    inputModalities.includes("text") &&
+    outputModalities.includes("text") &&
+    nonTextOutputs.length === 0
+  );
 }
 
 function hasImageOutput(model: ModelsDevModel) {

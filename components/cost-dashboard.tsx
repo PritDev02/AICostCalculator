@@ -364,15 +364,16 @@ export function CostDashboard({ dataset }: { dataset: PricingDataset }) {
   };
 
   return (
-    <main className="min-h-screen bg-[#f7f8fb] text-[#111827]">
+    <main className="min-h-screen bg-transparent text-[#172033]">
       <div className="mx-auto grid max-w-[1520px] gap-0 lg:grid-cols-[264px_minmax(0,1fr)]">
-        <aside className="hidden min-h-screen border-r border-[#e4e7ef] bg-white/80 px-4 py-5 backdrop-blur lg:block">
+        <aside className="hidden min-h-screen border-r border-[#dbe3ef] bg-white/85 px-4 py-5 shadow-[8px_0_28px_rgba(23,32,51,0.04)] backdrop-blur lg:block">
           <div className="flex items-center gap-3 px-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#111827] text-white">
+            <div className="relative flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#172033] text-white shadow-[0_10px_24px_rgba(23,32,51,0.22)]">
+              <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#34a853]" />
               <Sparkles className="h-5 w-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-semibold">AI Cost</p>
+              <p className="text-sm font-semibold text-[#172033]">AI Cost</p>
               <p className="text-xs text-[#6b7280]">
                 {snapshot.mode === "live" ? "Live comparator" : "Fallback comparator"}
               </p>
@@ -390,14 +391,19 @@ export function CostDashboard({ dataset }: { dataset: PricingDataset }) {
             ))}
           </nav>
 
-          <div className="mt-8 rounded-[10px] border border-[#e4e7ef] bg-[#f9fafc] p-3">
+          <div className="mt-8 rounded-[8px] border border-[#dbe3ef] bg-[#f8fbff] p-3 shadow-sm">
             <Badge tone={snapshot.mode === "live" ? "green" : "amber"}>
               {snapshot.mode === "live" ? "Live feed" : "Fallback"}
             </Badge>
-            <p className="mt-2 text-sm font-semibold">{snapshot.date}</p>
+            <p className="mt-2 text-sm font-semibold text-[#172033]">{snapshot.date}</p>
             <p className="mt-1 text-xs leading-5 text-[#6b7280]">
               {textModels.length} text models and {imageModels.length} image models.
             </p>
+            <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-[#e8edf5]">
+              <span className="w-1/3 bg-[#4285f4]" />
+              <span className="w-1/3 bg-[#34a853]" />
+              <span className="w-1/3 bg-[#fbbc04]" />
+            </div>
           </div>
         </aside>
 
@@ -416,7 +422,7 @@ export function CostDashboard({ dataset }: { dataset: PricingDataset }) {
                 {snapshot.date}
               </Badge>
             </div>
-            <div className="mb-4 max-w-full overflow-x-auto rounded-[10px] border border-[#e4e7ef] bg-white p-1">
+            <div className="mb-4 max-w-full overflow-x-auto rounded-[8px] border border-[#dbe3ef] bg-white p-1 shadow-sm">
               <div className="flex min-w-max gap-1">
                 {views.map((view) => {
                   const Icon = view.icon;
@@ -425,10 +431,10 @@ export function CostDashboard({ dataset }: { dataset: PricingDataset }) {
                       key={view.id}
                       type="button"
                       onClick={() => setActiveView(view.id)}
-                      className={`flex h-9 items-center gap-2 rounded-[9px] px-3 text-sm font-medium transition ${
+                      className={`flex h-9 items-center gap-2 rounded-[8px] px-3 text-sm font-medium transition ${
                         activeView === view.id
-                          ? "bg-[#111827] text-white"
-                          : "text-[#4b5563] hover:bg-[#f3f5f9]"
+                          ? "bg-[#172033] text-white shadow-sm"
+                          : "text-[#4b5563] hover:bg-[#eef4ff]"
                       }`}
                     >
                       <Icon className="h-4 w-4" aria-hidden="true" />
@@ -440,7 +446,7 @@ export function CostDashboard({ dataset }: { dataset: PricingDataset }) {
             </div>
           </div>
 
-          <header className="mb-4 flex flex-col gap-3 border-b border-[#e4e7ef] pb-4 xl:flex-row xl:items-end xl:justify-between">
+          <header className="mb-5 rounded-[8px] border border-[#dbe3ef] bg-white/88 p-4 shadow-[var(--surface-shadow)] backdrop-blur xl:flex xl:items-end xl:justify-between xl:gap-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={snapshot.mode === "live" ? "green" : "amber"}>
@@ -459,9 +465,9 @@ export function CostDashboard({ dataset }: { dataset: PricingDataset }) {
               </p>
             </div>
 
-            <div className="flex max-w-xl items-start gap-2 rounded-[10px] border border-[#dbeafe] bg-[#eff6ff] px-3 py-2 text-xs leading-5 text-[#1e40af]">
-              <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              {snapshot.notes}
+            <div className="mt-4 flex max-w-xl items-start gap-2 rounded-[8px] border border-[#c5d7fb] bg-[#edf4ff] px-3 py-2 text-xs leading-5 text-[#1557b0] xl:mt-0">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#1a73e8]" aria-hidden="true" />
+              <span>{snapshot.notes}</span>
             </div>
           </header>
 
@@ -598,7 +604,7 @@ function OverviewView({
             {shortlist.map((model) => (
               <article
                 key={model.id}
-                className="rounded-[10px] border border-[#e4e7ef] bg-[#fbfcff] p-4"
+                className="rounded-[8px] border border-[#dbe3ef] bg-[#f8fbff] p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-[#c5d7fb] hover:shadow-[var(--surface-shadow-strong)]"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -645,7 +651,7 @@ function OverviewView({
             onChange={setOutputTokens}
           />
         </div>
-        <div className="mt-5 rounded-[10px] bg-[#f3f7ff] p-3 text-sm text-[#1e3a8a]">
+        <div className="mt-5 rounded-[8px] border border-[#c5d7fb] bg-[#edf4ff] p-3 text-sm text-[#1557b0]">
           {selectedModels.length} selected models are included in the estimate.
         </div>
       </Panel>
@@ -685,7 +691,7 @@ function CompareView({
         </div>
 
         {selectedModels.length === 0 ? (
-          <div className="mt-5 rounded-[10px] border border-dashed border-[#cbd5e1] bg-[#fbfcff] p-6 text-sm text-[#64748b]">
+          <div className="mt-5 rounded-[8px] border border-dashed border-[#cbd5e1] bg-[#f8fbff] p-6 text-sm text-[#64748b]">
             Select models from the Text Models view to compare them here.
           </div>
         ) : (
@@ -734,10 +740,10 @@ function ImagesView({ imageModels }: { imageModels: ImageModelPricing[] }) {
             and kept separate from text model rows.
           </p>
         </div>
-        <ImageIcon className="h-5 w-5 text-[#2563eb]" aria-hidden="true" />
+        <ImageIcon className="h-5 w-5 text-[#1a73e8]" aria-hidden="true" />
       </div>
       {imageModels.length === 0 ? (
-        <div className="mt-5 rounded-[10px] border border-dashed border-[#cbd5e1] bg-[#fbfcff] p-6 text-sm text-[#64748b]">
+        <div className="mt-5 rounded-[8px] border border-dashed border-[#cbd5e1] bg-[#f8fbff] p-6 text-sm text-[#64748b]">
           No image generation models were returned by the live pricing feed.
         </div>
       ) : null}
@@ -745,7 +751,7 @@ function ImagesView({ imageModels }: { imageModels: ImageModelPricing[] }) {
         {imageModels.map((model) => (
           <article
             key={model.id}
-            className="rounded-[10px] border border-[#e4e7ef] bg-[#fbfcff] p-4"
+            className="rounded-[8px] border border-[#dbe3ef] bg-[#f8fbff] p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-[#c5d7fb] hover:shadow-[var(--surface-shadow-strong)]"
           >
             <div className="flex items-start justify-between gap-3">
               <div>
@@ -760,7 +766,7 @@ function ImagesView({ imageModels }: { imageModels: ImageModelPricing[] }) {
               {model.options.map((option) => (
                 <div
                   key={option.label}
-                  className="rounded-[9px] border border-[#e8ebf2] bg-white p-3"
+                  className="rounded-[8px] border border-[#e8ebf2] bg-white p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]"
                 >
                   <div className="flex items-center justify-between gap-3">
                     <span className="text-sm font-medium">{option.label}</span>
@@ -839,7 +845,7 @@ function BenchmarksView({ category, setCategory, textModels }: SharedViewProps) 
 function SourcesView({ textModels }: { textModels: TextModelPricing[] }) {
   return (
     <Panel className="overflow-hidden">
-      <div className="border-b border-[#e4e7ef] p-4 sm:p-5">
+      <div className="border-b border-[#dbe3ef] bg-[#fbfdff] p-4 sm:p-5">
         <h2 className="text-lg font-semibold">Source ledger</h2>
         <p className="mt-1 text-sm leading-6 text-[#5b6472]">
           Every pricing row keeps the live source URL and refresh date visible.
@@ -910,7 +916,7 @@ function FiltersPanel({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Provider, model, notes"
-              className="h-10 w-full rounded-[9px] border border-[#d8dee9] bg-white pl-9 pr-3 text-sm shadow-sm placeholder:text-[#94a3b8]"
+              className="h-10 w-full rounded-[8px] border border-[#cfd8e6] bg-white pl-9 pr-3 text-sm shadow-sm placeholder:text-[#94a3b8] transition focus:border-[#8ab4f8]"
             />
           </span>
         </label>
@@ -964,7 +970,7 @@ function ModelsTable({
   const sortIcon = (key: SortKey) => (
     <ArrowDownUp
       className={`h-3.5 w-3.5 ${
-        sort.key === key ? "text-[#2563eb]" : "text-[#94a3b8]"
+        sort.key === key ? "text-[#1a73e8]" : "text-[#94a3b8]"
       }`}
       aria-hidden="true"
     />
@@ -972,7 +978,7 @@ function ModelsTable({
 
   return (
     <Panel className="overflow-hidden">
-      <div className="flex flex-col gap-3 border-b border-[#e4e7ef] p-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 border-b border-[#dbe3ef] bg-[#fbfdff] p-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-lg font-semibold">Text model pricing</h2>
           <p className="mt-1 text-sm text-[#5b6472]">
@@ -984,7 +990,7 @@ function ModelsTable({
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[1020px] border-collapse text-sm">
-          <thead className="bg-[#f8fafc] text-xs uppercase text-[#6b7280]">
+          <thead className="sticky top-0 z-10 bg-[#f8fafc] text-xs uppercase text-[#667085] shadow-[0_1px_0_#dbe3ef]">
             <tr>
               <th className="w-14 px-4 py-3 text-left font-medium">Pick</th>
               <SortableHeader
@@ -1040,17 +1046,17 @@ function ModelsTable({
               return (
                 <tr
                   key={model.id}
-                  className="border-t border-[#eef1f6] bg-white align-top hover:bg-[#fbfcff]"
+                  className="border-t border-[#eef1f6] bg-white align-top transition hover:bg-[#f8fbff]"
                 >
                   <td className="px-4 py-3">
                     <button
                       type="button"
                       aria-label={`Select ${model.model}`}
                       onClick={() => toggleSelected(model.id)}
-                      className={`flex h-8 w-8 items-center justify-center rounded-[9px] border transition ${
+                      className={`flex h-8 w-8 items-center justify-center rounded-[8px] border transition ${
                         selected
-                          ? "border-[#2563eb] bg-[#2563eb] text-white"
-                          : "border-[#d8dee9] bg-white text-transparent hover:text-[#64748b]"
+                          ? "border-[#1a73e8] bg-[#1a73e8] text-white shadow-[0_6px_14px_rgba(26,115,232,0.22)]"
+                          : "border-[#cfd8e6] bg-white text-transparent hover:border-[#8ab4f8] hover:text-[#64748b]"
                       }`}
                     >
                       <Check className="h-4 w-4" aria-hidden="true" />
@@ -1129,10 +1135,10 @@ function NavButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-left transition ${
+      className={`flex w-full items-center gap-3 rounded-[8px] px-3 py-2.5 text-left transition ${
         active
-          ? "bg-[#111827] text-white shadow-sm"
-          : "text-[#4b5563] hover:bg-[#f3f5f9] hover:text-[#111827]"
+          ? "bg-[#172033] text-white shadow-[0_10px_22px_rgba(23,32,51,0.18)]"
+          : "text-[#4b5563] hover:bg-[#eef4ff] hover:text-[#172033]"
       }`}
     >
       <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1164,7 +1170,16 @@ function DecisionCard({
   tone: "blue" | "green" | "amber";
 }) {
   return (
-    <Panel className="p-4">
+    <Panel className="overflow-hidden p-4">
+      <div
+        className={
+          tone === "green"
+            ? "-mx-4 -mt-4 mb-4 h-1 bg-[#34a853]"
+            : tone === "amber"
+              ? "-mx-4 -mt-4 mb-4 h-1 bg-[#fbbc04]"
+              : "-mx-4 -mt-4 mb-4 h-1 bg-[#4285f4]"
+        }
+      />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium uppercase text-[#6b7280]">{eyebrow}</p>
@@ -1174,10 +1189,10 @@ function DecisionCard({
         <div
           className={
             tone === "green"
-              ? "rounded-[10px] bg-[#ecfdf5] p-2 text-[#047857]"
+              ? "rounded-[8px] bg-[#ecfdf5] p-2 text-[#047857]"
               : tone === "amber"
-                ? "rounded-[10px] bg-[#fffbeb] p-2 text-[#b45309]"
-                : "rounded-[10px] bg-[#eff6ff] p-2 text-[#2563eb]"
+                ? "rounded-[8px] bg-[#fffbeb] p-2 text-[#b35a05]"
+                : "rounded-[8px] bg-[#edf4ff] p-2 text-[#1a73e8]"
           }
         >
           {icon}
@@ -1195,17 +1210,17 @@ function CategoryTabs({
   setCategory: (category: BenchmarkCategory) => void;
 }) {
   return (
-    <div className="max-w-full overflow-x-auto rounded-[10px] border border-[#e4e7ef] bg-[#f8fafc]">
+    <div className="max-w-full overflow-x-auto rounded-[8px] border border-[#dbe3ef] bg-[#f8fafc] shadow-sm">
       <div className="flex min-w-max gap-1 p-1">
         {benchmarkCategories.map((item) => (
           <button
             key={item.key}
             type="button"
             onClick={() => setCategory(item.key)}
-            className={`h-8 min-w-[78px] rounded-[9px] px-2 text-xs font-medium transition ${
+            className={`h-8 min-w-[78px] rounded-[8px] px-2 text-xs font-medium transition ${
               category === item.key
-                ? "bg-white text-[#111827] shadow-sm"
-                : "text-[#64748b] hover:text-[#111827]"
+                ? "bg-white text-[#172033] shadow-sm"
+                : "text-[#64748b] hover:bg-white/60 hover:text-[#172033]"
             }`}
           >
             {item.label}
@@ -1232,7 +1247,7 @@ function CompareModelCard({
   const estimate = monthlyEstimate(model, inputTokens, outputTokens);
 
   return (
-    <article className="rounded-[10px] border border-[#e4e7ef] bg-[#fbfcff] p-4">
+    <article className="rounded-[8px] border border-[#dbe3ef] bg-[#f8fbff] p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-[#c5d7fb] hover:shadow-[var(--surface-shadow-strong)]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-[#6b7280]">{model.provider}</p>
@@ -1271,7 +1286,7 @@ function CompareModelCard({
 
 function MiniMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[9px] border border-[#e8ebf2] bg-white p-3">
+    <div className="rounded-[8px] border border-[#e8ebf2] bg-white p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
       <p className="text-[11px] font-medium uppercase text-[#6b7280]">{label}</p>
       <p className="mt-1 truncate text-sm font-semibold tabular-nums">{value}</p>
     </div>
@@ -1318,7 +1333,7 @@ function FilterSelect({
         <select
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="h-10 w-full appearance-none rounded-[9px] border border-[#d8dee9] bg-white py-0 pl-3 pr-8 text-sm shadow-sm"
+          className="h-10 w-full appearance-none rounded-[8px] border border-[#cfd8e6] bg-white py-0 pl-3 pr-8 text-sm shadow-sm transition focus:border-[#8ab4f8]"
         >
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -1359,7 +1374,7 @@ function TokenInput({
         min={0}
         step={100_000}
         type="number"
-        className="h-10 w-full rounded-[9px] border border-[#d8dee9] bg-white px-3 text-sm shadow-sm"
+        className="h-10 w-full rounded-[8px] border border-[#cfd8e6] bg-white px-3 text-sm shadow-sm transition focus:border-[#8ab4f8]"
       />
     </label>
   );
@@ -1382,7 +1397,7 @@ function SortableHeader({
         type="button"
         onClick={onClick}
         className={`inline-flex items-center gap-1.5 rounded-[8px] px-1.5 py-1 transition hover:bg-white ${
-          active ? "text-[#111827]" : "text-[#64748b]"
+          active ? "text-[#172033]" : "text-[#64748b]"
         }`}
       >
         {label}
@@ -1406,7 +1421,7 @@ function SourceLink({
       href={href}
       target="_blank"
       rel="noreferrer"
-      className={`mt-3 inline-flex items-center gap-1 font-medium text-[#2563eb] hover:underline ${
+      className={`mt-3 inline-flex items-center gap-1 font-medium text-[#1a73e8] hover:underline ${
         compact ? "text-xs" : "text-sm"
       }`}
     >

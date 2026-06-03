@@ -790,6 +790,14 @@ function ImagesView({ imageModels }: { imageModels: ImageModelPricing[] }) {
 }
 
 function BenchmarksView({ category, setCategory, textModels }: SharedViewProps) {
+  const activeCategory =
+    benchmarkCategories.find((item) => item.key === category) ??
+    benchmarkCategories[0];
+  const selectedSignalModels = [...textModels]
+    .sort((a, b) => b.benchmark[category] - a.benchmark[category])
+    .slice(0, 8);
+  const selectedLeader = selectedSignalModels[0];
+
   return (
     <div className="space-y-4">
       <Panel className="p-4 sm:p-5">
@@ -797,13 +805,105 @@ function BenchmarksView({ category, setCategory, textModels }: SharedViewProps) 
           <div>
             <h2 className="text-lg font-semibold">Live comparison signals</h2>
             <p className="mt-1 text-sm leading-6 text-[#5b6472]">
-              Scores are normalized from live price, context, modality, and model
-              description metadata.
+              {getSignalDescription(category)}
             </p>
           </div>
           <CategoryTabs category={category} setCategory={setCategory} />
         </div>
       </Panel>
+
+      <section className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <Panel className="overflow-hidden">
+          <div className="border-b border-[#dbe3ef] bg-[#fbfdff] p-4 sm:p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <Badge tone={categoryTone(category)}>{activeCategory.label}</Badge>
+                <h3 className="mt-3 text-lg font-semibold">
+                  {activeCategory.label} leaderboard
+                </h3>
+                <p className="mt-1 text-sm leading-6 text-[#5b6472]">
+                  Top live models for the selected signal, sorted by the same score
+                  used in the table.
+                </p>
+              </div>
+              {selectedLeader ? (
+                <div className="rounded-[8px] border border-[#dbe3ef] bg-white px-3 py-2 text-right shadow-sm">
+                  <p className="text-xs font-medium uppercase text-[#6b7280]">
+                    Current leader
+                  </p>
+                  <p className="mt-1 max-w-[220px] truncate text-sm font-semibold">
+                    {selectedLeader.model}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="divide-y divide-[#edf1f7]">
+            {selectedSignalModels.map((model, index) => (
+              <div
+                key={`${category}-${model.id}`}
+                className="grid gap-3 p-4 sm:grid-cols-[36px_minmax(0,1fr)_minmax(190px,260px)] sm:items-center"
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#edf4ff] text-sm font-semibold text-[#1557b0]">
+                  {index + 1}
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="truncate text-sm font-semibold">{model.model}</h4>
+                    <Badge tone={getPriceRange(model) === "premium" ? "amber" : "green"}>
+                      {getPriceRange(model)}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-xs text-[#6b7280]">
+                    {model.provider} - {formatTokens(model.contextTokens)} context
+                  </p>
+                </div>
+                <div>
+                  <div className="mb-1 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-medium text-[#4b5563]">
+                      {activeCategory.label}
+                    </span>
+                    <span className="font-semibold tabular-nums text-[#172033]">
+                      {formatNumber(Math.round(model.benchmark[category]))}
+                    </span>
+                  </div>
+                  <Meter
+                    value={model.benchmark[category]}
+                    tone={categoryTone(category)}
+                    label={`${model.model} ${activeCategory.label}`}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel className="p-4 sm:p-5">
+          <Badge tone={categoryTone(category)}>{activeCategory.label}</Badge>
+          <h3 className="mt-3 text-lg font-semibold">Signal basis</h3>
+          <p className="mt-2 text-sm leading-6 text-[#5b6472]">
+            {getSignalBasis(category)}
+          </p>
+          {selectedLeader ? (
+            <div className="mt-5 space-y-3">
+              <MiniMetric
+                label="Leader score"
+                value={formatNumber(Math.round(selectedLeader.benchmark[category]))}
+              />
+              <MiniMetric label="Leader" value={selectedLeader.provider} />
+              <div className="rounded-[8px] border border-[#e8ebf2] bg-white p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
+                <p className="text-[11px] font-medium uppercase text-[#6b7280]">
+                  Source
+                </p>
+                <p className="mt-1 text-sm font-semibold text-[#172033]">
+                  {sourceHost(selectedLeader.benchmark.sourceUrl)}
+                </p>
+              </div>
+            </div>
+          ) : null}
+        </Panel>
+      </section>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {benchmarkCategories.map((item) => {
@@ -840,6 +940,50 @@ function BenchmarksView({ category, setCategory, textModels }: SharedViewProps) 
       </div>
     </div>
   );
+}
+
+function getSignalDescription(category: BenchmarkCategory) {
+  if (category === "overall") {
+    return "Overall is a capability estimate from model tier, reasoning, coding, context, and recency metadata. Cost is kept out of this score so cheap narrow models do not outrank stronger frontier models.";
+  }
+
+  if (category === "value") {
+    return "Value blends capability with affordability, so low price helps without automatically making the cheapest model the winner.";
+  }
+
+  if (category === "speed") {
+    return "Speed is estimated from fast-model naming, output price bands, and reasoning flags in the live metadata.";
+  }
+
+  if (category === "math") {
+    return "Context reflects the normalized listed context window from the live model metadata.";
+  }
+
+  return "Scores are computed from live capability metadata and model-family signals for planning comparisons.";
+}
+
+function getSignalBasis(category: BenchmarkCategory) {
+  if (category === "overall") {
+    return "Weighted mix: capability 64%, reasoning 16%, coding 8%, context 8%, recency 4%.";
+  }
+
+  if (category === "value") {
+    return "Weighted mix: capability 62%, affordability 38%.";
+  }
+
+  if (category === "speed") {
+    return "Fast, flash, turbo, mini, lite, small, haiku, and price bands raise the speed signal; reasoning models are slightly reduced.";
+  }
+
+  if (category === "math") {
+    return "Longer context windows score higher after log normalization across the live model set.";
+  }
+
+  if (category === "reasoning") {
+    return "Reasoning metadata and thinking/reasoning family names raise this signal against the model capability score.";
+  }
+
+  return "Coding, coder, devstral, agent, and tool metadata raise this signal against the model capability score.";
 }
 
 function SourcesView({ textModels }: { textModels: TextModelPricing[] }) {
